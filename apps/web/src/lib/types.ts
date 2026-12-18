@@ -17,6 +17,10 @@ export interface GroupSummary {
     myMemberId: string;
     myRole: Role;
     myBalance: number;
+    /** Last expense, payment or membership change. Optional: older cached data lacks it. */
+    lastActivityAt?: string;
+    /** Up to five active members, for the group card. */
+    membersPreview?: { id: string; name: string; avatarUrl: string | null }[];
 }
 
 export interface Member {

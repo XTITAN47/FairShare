@@ -13,7 +13,7 @@ import { ApiError } from '../lib/api';
 import { money } from '../lib/format';
 import { useGroup } from '../lib/queries';
 import type { GroupDetail, Member } from '../lib/types';
-import { GroupBadge } from './HomePage';
+import { GroupBadge } from '../features/GroupCard';
 
 type Tab = 'expenses' | 'balances' | 'members';
 
@@ -81,8 +81,8 @@ export default function GroupPage() {
             <header className="pt-safe relative -mx-4 -mt-4 mb-5 overflow-hidden bg-linear-135 from-brand to-brand-deep px-4 pt-3 pb-5 text-brand-fg md:mx-0 md:mt-0 md:rounded-3xl md:px-6 md:pt-5 md:pb-6">
                 <div aria-hidden className="pointer-events-none absolute -top-16 -right-10 h-56 w-56 rounded-full bg-white/10 blur-2xl will-change-transform [animation:drift_18s_ease-in-out_infinite_alternate]" />
                 <div className="relative flex items-center justify-between">
-                    <Link to="/" className="-ml-2 inline-flex items-center gap-1 rounded-lg p-2 text-sm font-semibold hover:bg-white/10" aria-label="Back">
-                        <ArrowLeft className="h-5 w-5" /> <span className="hidden md:inline">Home</span>
+                    <Link to="/groups" className="-ml-2 inline-flex items-center gap-1 rounded-lg p-2 text-sm font-semibold hover:bg-white/10" aria-label="All groups">
+                        <ArrowLeft className="h-5 w-5" /> <span className="hidden md:inline">All groups</span>
                     </Link>
                     <div className="ml-auto flex gap-1">
                         <Link to={`/analysis?group=${groupId}`} className="rounded-lg p-2 hover:bg-white/10" aria-label="Analysis" title="Analysis">

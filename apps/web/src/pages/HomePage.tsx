@@ -6,12 +6,11 @@ import type { ShellContext } from '../components/AppShell';
 import { Button } from '../components/ui/button';
 import { Amount, Card, Empty, ListSkeleton, SectionTitle, Skeleton } from '../components/ui/misc';
 import { ActivityItem } from '../features/ActivityItem';
+import { GroupBadge, GroupCard } from '../features/GroupCard';
 import { InviteCard } from '../features/InviteCard';
 import { useMe } from '../lib/auth';
-import { colorFor } from '../lib/colors';
 import { money } from '../lib/format';
 import { useSummary } from '../lib/queries';
-import type { GroupSummary } from '../lib/types';
 
 /**
  * Counts the headline balance up from zero when Home opens, then glides from the
@@ -70,7 +69,8 @@ export function HomePage() {
     }
 
     const active = data?.groups.filter((g) => !g.archived) ?? [];
-    const archived = data?.groups.filter((g) => g.archived) ?? [];
+    // Home shows the liveliest few; the Groups page has them all.
+    const recent = [...active].sort((a, b) => (b.lastActivityAt ?? b.updatedAt).localeCompare(a.lastActivityAt ?? a.updatedAt)).slice(0, 4);
     const pending = active.filter((g) => g.myBalance !== 0).sort((a, b) => Math.abs(b.myBalance) - Math.abs(a.myBalance));
 
     return (
@@ -177,9 +177,16 @@ export function HomePage() {
                 <section className="lg:col-span-7">
                     <SectionTitle
                         action={
-                            <Button size="sm" variant="ghost" onClick={openCreateGroup} className="text-brand">
-                                <Plus className="h-4 w-4" /> New group
-                            </Button>
+                            <span className="flex items-center gap-1">
+                                <Button size="sm" variant="ghost" onClick={openCreateGroup} className="text-brand">
+                                    <Plus className="h-4 w-4" /> New group
+                                </Button>
+                                {active.length > 0 && (
+                                    <Link to="/groups" className="rounded-lg px-2 py-1 text-sm font-semibold text-brand hover:bg-surface-2">
+                                        See all{active.length > recent.length ? ` (${active.length})` : ''}
+                                    </Link>
+                                )}
+                            </span>
                         }
                     >
                         Groups
@@ -196,20 +203,10 @@ export function HomePage() {
                         </Card>
                     ) : (
                         <div className="stagger grid gap-3 sm:grid-cols-2">
-                            {active.map((g) => (
+                            {recent.map((g) => (
                                 <GroupCard key={g.id} group={g} />
                             ))}
                         </div>
-                    )}
-                    {archived.length > 0 && (
-                        <details className="mt-3">
-                            <summary className="cursor-pointer px-1 text-sm text-muted">Archived ({archived.length})</summary>
-                            <div className="mt-2 grid gap-3 opacity-80 sm:grid-cols-2">
-                                {archived.map((g) => (
-                                    <GroupCard key={g.id} group={g} />
-                                ))}
-                            </div>
-                        </details>
                     )}
                 </section>
 
@@ -244,39 +241,5 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'ow
             <p className="text-xs text-muted">{label}</p>
             <p className={clsx('mt-1 font-display text-xl font-bold tabular', tone === 'owed' && 'text-owed', tone === 'owe' && 'text-owe')}>{value}</p>
         </div>
-    );
-}
-
-export function GroupBadge({ group, size = 'md' }: { group: { id: string; name: string }; size?: 'sm' | 'md' }) {
-    return (
-        <span
-            className={clsx('flex shrink-0 items-center justify-center rounded-xl font-display font-bold text-[#0b0d12]', size === 'sm' ? 'h-9 w-9 text-sm' : 'h-11 w-11')}
-            style={{ background: colorFor(group.id) }}
-            aria-hidden
-        >
-            {group.name.trim()[0]?.toUpperCase()}
-        </span>
-    );
-}
-
-function GroupCard({ group: g }: { group: GroupSummary }) {
-    return (
-        <Link to={`/groups/${g.id}`} className="lift flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
-            <div className="flex items-center gap-3">
-                <GroupBadge group={g} />
-                <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{g.name}</p>
-                    <p className="text-xs text-muted">
-                        {g.memberCount} {g.memberCount === 1 ? 'member' : 'members'} · {g.expenseCount} expenses
-                    </p>
-                </div>
-            </div>
-            <div className="flex items-center justify-between border-t border-border pt-3 text-sm">
-                <span className="text-muted">Spent {money(g.totalSpent, g.currency)}</span>
-                <span className={clsx('rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold', g.myBalance > 0 ? 'text-owed' : g.myBalance < 0 ? 'text-owe' : 'text-muted')}>
-                    {g.myBalance === 0 ? 'Settled' : g.myBalance > 0 ? `You get ${money(g.myBalance, g.currency)}` : `You owe ${money(g.myBalance, g.currency)}`}
-                </span>
-            </div>
-        </Link>
     );
 }

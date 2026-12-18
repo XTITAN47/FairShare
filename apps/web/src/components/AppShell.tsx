@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Activity, BarChart3, Bell, Home, LogOut, Moon, Plus, Sun, User } from 'lucide-react';
+import { Activity, BarChart3, Bell, Home, LogOut, Moon, Plus, Sun, User, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { AddExpenseDialog } from '../features/AddExpenseDialog';
@@ -16,10 +16,11 @@ import { Avatar } from './ui/misc';
 
 const nav = [
     { to: '/', label: 'Home', icon: Home, end: true },
+    { to: '/groups', label: 'Groups', icon: Users },
     { to: '/activity', label: 'Activity', icon: Activity },
-    { to: '/analysis', label: 'Analysis', icon: BarChart3 },
-    { to: '/profile', label: 'Profile', icon: User }
+    { to: '/analysis', label: 'Analysis', icon: BarChart3 }
 ];
+// Profile is not a tab: it lives in the account menu (sidebar bottom on wide screens, avatar on phones).
 
 export function Logo({ className }: { className?: string }) {
     return (
@@ -139,7 +140,7 @@ export function AppShell() {
     const navigate = useNavigate();
     const groupMatch = /^\/groups\/([^/]+)/.exec(pathname);
     const inGroup = !!groupMatch;
-    const wide = pathname === '/' || pathname.startsWith('/analysis');
+    const wide = pathname === '/' || pathname === '/groups' || pathname.startsWith('/analysis');
 
     // Inside a group "Add expense" goes straight to its form; elsewhere it asks which group.
     const addExpense = () => {

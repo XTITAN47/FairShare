@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 
 // Screens past the first one load on demand to keep the initial bundle small.
 const GroupPage = lazy(() => import('./pages/GroupPage'));
+const GroupsPage = lazy(() => import('./pages/GroupsPage'));
 const ExpenseFormPage = lazy(() => import('./pages/ExpenseFormPage'));
 const ActivityPage = lazy(() => import('./pages/ActivityPage'));
 const AnalysisPage = lazy(() => import('./pages/AnalysisPage'));
@@ -57,6 +58,7 @@ export const router = createBrowserRouter([
                 element: <AppShell />,
                 children: [
                     { index: true, element: <HomePage /> },
+                    { path: 'groups', element: page(<GroupsPage />) },
                     { path: 'groups/:groupId', element: page(<GroupPage />) },
                     { path: 'activity', element: page(<ActivityPage />) },
                     { path: 'analysis', element: page(<AnalysisPage />) },
