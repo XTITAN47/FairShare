@@ -284,3 +284,66 @@ describe('groups list for the groups panel', () => {
         expect(new Date(g.lastActivityAt).getTime()).toBeGreaterThan(new Date(g.createdAt).getTime());
     });
 });
+
+describe('group chat', () => {
+    const messages = () => `/api/v1/groups/${groupId}/messages`;
+
+    it('sends a message about an expense, live to the group, and counts it unread for others', async () => {
+        const expense = (await api().get(`/api/v1/groups/${groupId}/expenses?limit=1`).set(alice.auth).expect(200)).body.items[0];
+        const bobSocket = await connect(bob);
+        try {
+            const heard = waitFor<{ groupId: string; chatMessage: { id: string } }>(bobSocket, 'message:created');
+            const sent = await api().post(messages()).set(alice.auth).send({ body: '  Who paid for this?  ', expenseId: expense.id }).expect(201);
+            expect(sent.body).toMatchObject({
+                body: 'Who paid for this?',
+                author: { name: 'Alice' },
+                expense: { id: expense.id, description: expense.description, deleted: false }
+            });
+            const event = await heard;
+            expect(event.groupId).toBe(groupId);
+            expect(event.chatMessage.id).toBe(sent.body.id);
+        } finally {
+            bobSocket.close();
+        }
+
+        expect((await api().get(`${messages()}/unread`).set(bob.auth).expect(200)).body.unread).toBe(1);
+        expect((await api().get(`${messages()}/unread`).set(alice.auth).expect(200)).body.unread).toBe(0);
+        const groups = await api().get('/api/v1/groups').set(bob.auth).expect(200);
+        expect(groups.body.find((g: { id: string }) => g.id === groupId).chatUnread).toBe(1);
+
+        await api().post(`${messages()}/read`).set(bob.auth).expect(200);
+        expect((await api().get(`${messages()}/unread`).set(bob.auth).expect(200)).body.unread).toBe(0);
+    });
+
+    it('rejects empty messages, unknown expenses and outsiders', async () => {
+        await api().post(messages()).set(alice.auth).send({ body: '   ' }).expect(400);
+        await api().post(messages()).set(alice.auth).send({ body: 'hi', expenseId: 'not-an-expense' }).expect(404);
+        await api().get(messages()).set(mallory.auth).expect(404);
+        await api().post(messages()).set(mallory.auth).send({ body: 'let me in' }).expect(404);
+    });
+
+    it('pages older messages, newest first', async () => {
+        for (const body of ['m1', 'm2', 'm3', 'm4', 'm5']) {
+            await api().post(messages()).set(bob.auth).send({ body }).expect(201);
+        }
+        const first = await api().get(`${messages()}?limit=3`).set(carol.auth).expect(200);
+        expect(first.body.items.map((m: { body: string }) => m.body)).toEqual(['m5', 'm4', 'm3']);
+        expect(first.body.nextCursor).toBeTruthy();
+        const second = await api().get(`${messages()}?limit=3&cursor=${first.body.nextCursor}`).set(carol.auth).expect(200);
+        expect(second.body.items.map((m: { body: string }) => m.body)).toEqual(['m2', 'm1', 'Who paid for this?']);
+        expect(second.body.nextCursor).toBeNull();
+    });
+
+    it('lets authors and admins delete messages, nobody else', async () => {
+        const oops = (await api().post(messages()).set(bob.auth).send({ body: 'oops' }).expect(201)).body;
+        await api().delete(`${messages()}/${oops.id}`).set(carol.auth).expect(403);
+        await api().delete(`${messages()}/${oops.id}`).set(alice.auth).expect(200);
+        await api().delete(`${messages()}/${oops.id}`).set(alice.auth).expect(404);
+
+        const mine = (await api().post(messages()).set(carol.auth).send({ body: 'never mind' }).expect(201)).body;
+        await api().delete(`${messages()}/${mine.id}`).set(carol.auth).expect(200);
+
+        const list = await api().get(messages()).set(bob.auth).expect(200);
+        expect(list.body.items.map((m: { body: string }) => m.body)).not.toEqual(expect.arrayContaining(['oops', 'never mind']));
+    });
+});

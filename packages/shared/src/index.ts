@@ -6,4 +6,5 @@ export * from './schemas/auth';
 export * from './schemas/group';
 export * from './schemas/expense';
 export * from './schemas/payment';
+export * from './schemas/chat';
 export * from './events';

@@ -13,6 +13,7 @@ import { GroupRole } from '../generated/prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { unreadByGroup } from '../chat/unread';
 
 export interface MemberContext {
     groupId: string;
@@ -110,6 +111,7 @@ export class GroupsService {
             _max: { createdAt: true }
         });
         const lastByGroup = new Map(latest.map((a) => [a.groupId, a._max.createdAt]));
+        const unread = memberships.length ? await unreadByGroup(this.prisma, userId) : new Map<string, number>();
 
         return memberships.map((m) => ({
             id: m.group.id,
@@ -127,6 +129,7 @@ export class GroupsService {
             myRole: m.role,
             myBalance: balances[m.id] ?? 0,
             lastActivityAt: lastByGroup.get(m.group.id) ?? m.group.updatedAt,
+            chatUnread: unread.get(m.group.id) ?? 0,
             membersPreview: m.group.members.map((x) => ({ id: x.id, name: x.displayName, avatarUrl: x.user?.avatarUrl ?? null }))
         }));
     }

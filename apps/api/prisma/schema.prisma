@@ -77,6 +77,7 @@ model User {
   notifications Notification[]
   pushEndpoints PushSubscription[]
   comments      Comment[]
+  messages      GroupMessage[]
   createdGroups Group[]              @relation("GroupCreator")
 }
 
@@ -143,6 +144,7 @@ model Group {
   expenses  Expense[]
   payments  Payment[]
   activity  Activity[]
+  messages  GroupMessage[]
 }
 
 model GroupMember {
@@ -154,6 +156,8 @@ model GroupMember {
   role        GroupRole @default(MEMBER)
   joinedAt    DateTime  @default(now())
   leftAt      DateTime?
+  /// Chat messages after this time count as unread; null means since joinedAt.
+  chatReadAt  DateTime?
 
   group            Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user             User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -207,6 +211,7 @@ model Expense {
   payers   ExpensePayer[]
   shares   ExpenseShare[]
   comments Comment[]
+  messages GroupMessage[]
 
   @@index([groupId, deletedAt, date(sort: Desc)])
 }
@@ -285,6 +290,25 @@ model Comment {
   author  User    @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
 
   @@index([expenseId, createdAt])
+}
+
+/// Group chat. A message may point at one expense so members can talk about it.
+model GroupMessage {
+  id           String    @id @default(cuid())
+  groupId      String
+  /// Null once the author deletes their account; the message stays.
+  authorUserId String?
+  body         String
+  expenseId    String?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  group   Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  author  User?    @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  expense Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt(sort: Desc)])
+  @@index([expenseId])
 }
 
 model Notification {

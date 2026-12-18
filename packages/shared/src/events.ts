@@ -9,6 +9,8 @@ export const SERVER_EVENTS = {
     expenseDeleted: 'expense:deleted',
     paymentCreated: 'payment:created',
     paymentUpdated: 'payment:updated',
+    messageCreated: 'message:created',
+    messageDeleted: 'message:deleted',
     inviteReceived: 'invite:received',
     notification: 'notification'
 } as const;

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ActivityService } from './activity/activity.service';
 import { BalancesService } from './balances/balances.service';
+import { ChatController } from './chat/chat.controller';
+import { ChatService } from './chat/chat.service';
 import { ExpensesController } from './expenses/expenses.controller';
 import { ExpensesService } from './expenses/expenses.service';
 import { GroupsController, InvitesController } from './groups/groups.controller';
@@ -12,9 +14,9 @@ import { PaymentsService } from './payments/payments.service';
 import { RealtimeGateway } from './realtime/realtime.gateway';
 import { UsersController } from './users/users.controller';
 
-/** The domain: groups, ledger, payments, activity, notifications, realtime. */
+/** The domain: groups, ledger, payments, chat, activity, notifications, realtime. */
 @Module({
-    controllers: [GroupsController, InvitesController, ExpensesController, PaymentsController, UsersController, NotificationsController],
+    controllers: [GroupsController, InvitesController, ExpensesController, PaymentsController, UsersController, NotificationsController, ChatController],
     providers: [
         RealtimeGateway,
         ActivityService,
@@ -22,7 +24,8 @@ import { UsersController } from './users/users.controller';
         BalancesService,
         GroupsService,
         ExpensesService,
-        PaymentsService
+        PaymentsService,
+        ChatService
     ],
     exports: [GroupsService, NotificationsService, RealtimeGateway]
 })
