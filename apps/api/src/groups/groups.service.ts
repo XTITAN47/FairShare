@@ -82,7 +82,14 @@ export class GroupsService {
                         archivedAt: true,
                         createdAt: true,
                         updatedAt: true,
-                        _count: { select: { members: { where: { leftAt: null } }, expenses: { where: { deletedAt: null } } } }
+                        _count: { select: { members: { where: { leftAt: null } }, expenses: { where: { deletedAt: null } } } },
+                        // A few faces for the group card; the rest show as a count.
+                        members: {
+                            where: { leftAt: null },
+                            orderBy: { joinedAt: 'asc' },
+                            take: 5,
+                            select: { id: true, displayName: true, user: { select: { avatarUrl: true } } }
+                        }
                     }
                 }
             },
@@ -96,6 +103,13 @@ export class GroupsService {
             _sum: { amount: true }
         });
         const totalByGroup = new Map(totals.map((t) => [t.groupId, Number(t._sum.amount ?? 0)]));
+        // Last expense, payment or membership change, so lists can show the liveliest groups first.
+        const latest = await this.prisma.activity.groupBy({
+            by: ['groupId'],
+            where: { groupId: { in: memberships.map((m) => m.group.id) } },
+            _max: { createdAt: true }
+        });
+        const lastByGroup = new Map(latest.map((a) => [a.groupId, a._max.createdAt]));
 
         return memberships.map((m) => ({
             id: m.group.id,
@@ -111,7 +125,9 @@ export class GroupsService {
             totalSpent: totalByGroup.get(m.group.id) ?? 0,
             myMemberId: m.id,
             myRole: m.role,
-            myBalance: balances[m.id] ?? 0
+            myBalance: balances[m.id] ?? 0,
+            lastActivityAt: lastByGroup.get(m.group.id) ?? m.group.updatedAt,
+            membersPreview: m.group.members.map((x) => ({ id: x.id, name: x.displayName, avatarUrl: x.user?.avatarUrl ?? null }))
         }));
     }
 

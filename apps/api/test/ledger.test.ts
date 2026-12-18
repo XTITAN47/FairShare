@@ -271,3 +271,16 @@ describe('expenses, balances and payments', () => {
         expect(total).toBeGreaterThan(0);
     });
 });
+
+describe('groups list for the groups panel', () => {
+    it('includes member faces and when the group was last active', async () => {
+        const res = await api().get('/api/v1/me/summary').set(alice.auth).expect(200);
+        const g = res.body.groups.find((x: { id: string }) => x.id === groupId);
+        expect(g).toBeDefined();
+        expect(g.membersPreview.length).toBe(Math.min(5, g.memberCount));
+        expect(g.membersPreview.map((m: { name: string }) => m.name)).toContain('Alice');
+        expect(g.membersPreview[0]).toEqual({ id: expect.any(String), name: expect.any(String), avatarUrl: null });
+        // Expenses and payments were added above, so the group's latest activity is newer than its creation.
+        expect(new Date(g.lastActivityAt).getTime()).toBeGreaterThan(new Date(g.createdAt).getTime());
+    });
+});
