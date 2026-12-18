@@ -1,17 +1,18 @@
 import { clsx } from 'clsx';
-import { ArrowLeft, BarChart3, Plus, Settings2, UserPlus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, BarChart3, MessageCircle, Plus, Settings2, UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Button } from '../components/ui/button';
 import { Avatar, Badge, Empty, Skeleton } from '../components/ui/misc';
 import { BalancesTab } from '../features/group/BalancesTab';
+import { ChatPanel } from '../features/group/ChatPanel';
 import { ExpensesTab } from '../features/group/ExpensesTab';
 import { GroupSettingsDialog } from '../features/group/GroupSettingsDialog';
 import { InviteDialog } from '../features/group/InviteDialog';
 import { MembersTab } from '../features/group/MembersTab';
 import { ApiError } from '../lib/api';
 import { money } from '../lib/format';
-import { useGroup } from '../lib/queries';
+import { useGroup, useSummary } from '../lib/queries';
 import type { GroupDetail, Member } from '../lib/types';
 import { GroupBadge } from '../features/GroupCard';
 
@@ -22,6 +23,8 @@ export interface GroupContext {
     me: Member;
     memberName: (id: string) => string;
     canManage: boolean;
+    /** Opens the group chat, optionally with an expense attached. */
+    openChat: (expenseId?: string) => void;
 }
 
 export default function GroupPage() {
@@ -32,6 +35,37 @@ export default function GroupPage() {
     const { data: group, isLoading, error } = useGroup(groupId);
     const [inviting, setInviting] = useState(false);
     const [settings, setSettings] = useState(false);
+
+    // The chat lives in the URL (?chat=1, or ?chat=<expenseId>) so the phone's back button closes it.
+    const chatParam = params.get('chat');
+    const pushedChat = useRef(false);
+    const openChat = useCallback(
+        (expenseId?: string) => {
+            pushedChat.current = true;
+            setParams((p) => {
+                const next = new URLSearchParams(p);
+                next.set('chat', expenseId ?? '1');
+                return next;
+            });
+        },
+        [setParams]
+    );
+    const closeChat = () => {
+        if (pushedChat.current) {
+            pushedChat.current = false;
+            navigate(-1);
+            return;
+        }
+        setParams(
+            (p) => {
+                const next = new URLSearchParams(p);
+                next.delete('chat');
+                return next;
+            },
+            { replace: true }
+        );
+    };
+    const chatUnread = useSummary().data?.groups.find((g) => g.id === groupId)?.chatUnread ?? 0;
 
     // Fresh group: open the invite sheet once.
     useEffect(() => {
@@ -49,9 +83,10 @@ export default function GroupPage() {
             group,
             me: byId.get(group.me.memberId)!,
             memberName: (id) => (id === group.me.memberId ? 'You' : (byId.get(id)?.name ?? 'Former member')),
-            canManage: group.me.role !== 'MEMBER'
+            canManage: group.me.role !== 'MEMBER',
+            openChat
         };
-    }, [group]);
+    }, [group, openChat]);
 
     if (error) {
         const gone = error instanceof ApiError && error.status === 404;
@@ -133,19 +168,35 @@ export default function GroupPage() {
                 </div>
             </header>
 
-            <div role="tablist" aria-label="Group sections" className="sticky top-0 z-10 -mx-4 mb-4 bg-bg/90 px-4 py-2 backdrop-blur md:mx-0 md:bg-bg md:px-0 md:backdrop-blur-none">
-                <div className="flex gap-1 rounded-2xl border border-border bg-surface p-1">
-                    {(['expenses', 'balances', 'members'] as const).map((t) => (
-                        <button
-                            key={t}
-                            role="tab"
-                            aria-selected={tab === t}
-                            onClick={() => setTab(t)}
-                            className={clsx('flex-1 rounded-xl px-3 py-2 text-sm font-semibold capitalize transition', tab === t ? 'bg-brand text-brand-fg shadow-sm' : 'text-muted hover:bg-surface-2 hover:text-fg')}
-                        >
-                            {t}
-                        </button>
-                    ))}
+            <div className="sticky top-0 z-10 -mx-4 mb-4 bg-bg/90 px-4 py-2 backdrop-blur md:mx-0 md:bg-bg md:px-0 md:backdrop-blur-none">
+                <div className="flex gap-2">
+                    <div role="tablist" aria-label="Group sections" className="flex flex-1 gap-1 rounded-2xl border border-border bg-surface p-1">
+                        {(['expenses', 'balances', 'members'] as const).map((t) => (
+                            <button
+                                key={t}
+                                role="tab"
+                                aria-selected={tab === t}
+                                onClick={() => setTab(t)}
+                                className={clsx('flex-1 rounded-xl px-3 py-2 text-sm font-semibold capitalize transition', tab === t ? 'bg-brand text-brand-fg shadow-sm' : 'text-muted hover:bg-surface-2 hover:text-fg')}
+                            >
+                                {t}
+                            </button>
+                        ))}
+                    </div>
+                    <button
+                        onClick={() => openChat()}
+                        className="relative inline-flex shrink-0 items-center gap-2 rounded-2xl border border-border bg-surface px-3.5 text-sm font-semibold transition hover:border-brand/50 hover:bg-surface-2"
+                        aria-label={chatUnread ? `Group chat, ${chatUnread} unread` : 'Group chat'}
+                        title="Group chat"
+                    >
+                        <MessageCircle className="h-5 w-5 text-brand" />
+                        <span className="hidden sm:inline">Chat</span>
+                        {chatUnread > 0 && (
+                            <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-brand-fg tabular ring-2 ring-bg">
+                                {chatUnread > 99 ? '99+' : chatUnread}
+                            </span>
+                        )}
+                    </button>
                 </div>
             </div>
 
@@ -164,6 +215,7 @@ export default function GroupPage() {
 
             <InviteDialog open={inviting} onOpenChange={setInviting} group={group!} />
             <GroupSettingsDialog open={settings} onOpenChange={setSettings} ctx={ctx} />
+            {chatParam !== null && <ChatPanel ctx={ctx} onClose={closeChat} initialExpenseId={chatParam !== '1' ? chatParam : undefined} />}
         </div>
     );
 }

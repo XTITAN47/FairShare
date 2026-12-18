@@ -21,6 +21,8 @@ export interface GroupSummary {
     lastActivityAt?: string;
     /** Up to five active members, for the group card. */
     membersPreview?: { id: string; name: string; avatarUrl: string | null }[];
+    /** Chat messages from others since you last opened the group chat. */
+    chatUnread?: number;
 }
 
 export interface Member {
@@ -144,6 +146,19 @@ export interface Comment {
     createdAt: string;
     author: { id: string; name: string } | null;
     isMine: boolean;
+}
+
+export interface ChatMessage {
+    id: string;
+    groupId: string;
+    body: string;
+    createdAt: string;
+    /** Null once the author deleted their account. */
+    author: { id: string; name: string; avatarUrl: string | null } | null;
+    /** The expense this message is about, if any. */
+    expense: { id: string; description: string; amount: number; currency: string; deleted: boolean } | null;
+    /** Client only: sent but not confirmed by the server yet. */
+    pending?: boolean;
 }
 
 export interface SessionInfo {

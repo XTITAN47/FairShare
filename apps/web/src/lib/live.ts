@@ -1,10 +1,13 @@
 import { SERVER_EVENTS } from '@fairshare/shared/events';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import { toast } from 'sonner';
 import { API_URL, getAccessToken, refreshSession } from './api';
+import { isChatOpen, removeMessage, setUnread, upsertMessage } from './chat';
 import { keys } from './queries';
+import type { ChatMessage, HomeSummary } from './types';
 
 // When the web app reaches the API through its own domain (Vercel rewrite), WebSockets can't
 // follow, so live updates connect to the API host directly. They authenticate with the access
@@ -17,12 +20,41 @@ const SOCKET_URL = (import.meta.env.VITE_SOCKET_URL || new URL(API_URL, window.l
  */
 export function useLiveUpdates(userId: string | undefined) {
     const qc = useQueryClient();
+    const navigate = useNavigate();
+    const navigateRef = useRef(navigate);
+    navigateRef.current = navigate;
 
     useEffect(() => {
         if (!userId) return;
         const socket: Socket = io(SOCKET_URL, {
             transports: ['websocket'],
             auth: (cb) => cb({ token: getAccessToken() })
+        });
+
+        // After a dropped connection, anything said in the meantime was missed.
+        let connectedBefore = false;
+        socket.on('connect', () => {
+            if (connectedBefore) {
+                qc.invalidateQueries({ queryKey: ['chat'] });
+                qc.invalidateQueries({ queryKey: keys.summary });
+            }
+            connectedBefore = true;
+        });
+
+        socket.on(SERVER_EVENTS.messageCreated, ({ chatMessage: m }: { chatMessage: ChatMessage }) => {
+            upsertMessage(qc, m);
+            if (m.author?.id === userId || isChatOpen(m.groupId)) return;
+            setUnread(qc, m.groupId, (n) => n + 1);
+            const group = qc.getQueryData<HomeSummary>(keys.summary)?.groups.find((g) => g.id === m.groupId);
+            toast(`${m.author?.name ?? 'Someone'}${group ? ` in ${group.name}` : ''}`, {
+                description: m.body.length > 120 ? `${m.body.slice(0, 120)}…` : m.body,
+                action: { label: 'Open', onClick: () => navigateRef.current(`/groups/${m.groupId}?chat=1`) }
+            });
+        });
+        socket.on(SERVER_EVENTS.messageDeleted, ({ groupId, entityId }: { groupId: string; entityId: string }) => {
+            removeMessage(qc, groupId, entityId);
+            // It may have been one we hadn't read; the server knows the true count.
+            if (!isChatOpen(groupId)) qc.invalidateQueries({ queryKey: keys.summary });
         });
 
         socket.on('connect_error', async () => {

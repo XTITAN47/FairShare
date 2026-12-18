@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Send, Trash2 } from 'lucide-react';
+import { MessageCircle, Pencil, Send, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -16,7 +16,18 @@ import { CATEGORIES, CategoryIcon } from '../categories';
 
 const SPLIT_LABEL = { EQUAL: 'split equally', EXACT: 'split by exact amounts', PERCENT: 'split by percentage', SHARES: 'split by shares' };
 
-export function ExpenseDetailDialog({ expenseId, ctx, onClose }: { expenseId: string; ctx: GroupContext; onClose: () => void }) {
+/** `onDiscuss` adds a button that takes this expense into the group chat. */
+export function ExpenseDetailDialog({
+    expenseId,
+    ctx,
+    onClose,
+    onDiscuss
+}: {
+    expenseId: string;
+    ctx: GroupContext;
+    onClose: () => void;
+    onDiscuss?: () => void;
+}) {
     const { group, memberName, canManage } = ctx;
     const me = useMe();
     const { data: e, isLoading } = useExpense(group.id, expenseId);
@@ -103,6 +114,12 @@ export function ExpenseDetailDialog({ expenseId, ctx, onClose }: { expenseId: st
                     </div>
 
                     {e.notes && <p className="rounded-xl bg-surface-2 px-3.5 py-2.5 text-sm whitespace-pre-wrap">{e.notes}</p>}
+
+                    {onDiscuss && !group.archived && (
+                        <Button variant="secondary" block onClick={onDiscuss}>
+                            <MessageCircle className="h-4 w-4" /> Discuss in group chat
+                        </Button>
+                    )}
 
                     <Comments groupId={group.id} expenseId={e.id} />
 

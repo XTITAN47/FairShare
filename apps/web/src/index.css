@@ -98,6 +98,12 @@
 }
 
 /* Motion. Everything below is switched off for people who ask for less motion. */
+@keyframes chat-in {
+    from {
+        opacity: 0;
+        transform: translateX(24px);
+    }
+}
 @keyframes grow-y {
     from { transform: scaleY(0); }
 }

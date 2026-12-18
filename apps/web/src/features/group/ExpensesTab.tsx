@@ -72,7 +72,17 @@ export function ExpensesTab({ ctx }: { ctx: GroupContext }) {
                 </div>
             )}
 
-            {openId && <ExpenseDetailDialog expenseId={openId} ctx={ctx} onClose={() => setOpenId(null)} />}
+            {openId && (
+                <ExpenseDetailDialog
+                    expenseId={openId}
+                    ctx={ctx}
+                    onClose={() => setOpenId(null)}
+                    onDiscuss={() => {
+                        setOpenId(null);
+                        ctx.openChat(openId);
+                    }}
+                />
+            )}
         </div>
     );
 }

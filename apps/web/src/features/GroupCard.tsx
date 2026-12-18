@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { MessageCircle } from 'lucide-react';
 import { Link } from 'react-router';
 import { Avatar, Badge } from '../components/ui/misc';
 import { colorFor } from '../lib/colors';
@@ -34,7 +35,7 @@ export function GroupCard({ group: g }: { group: GroupSummary }) {
         <Link
             to={`/groups/${g.id}`}
             className={clsx('lift flex flex-col gap-3.5 rounded-[22px] border border-border bg-surface p-4 md:p-[18px]', g.archived && 'opacity-75')}
-            aria-label={`${g.name}. ${g.memberCount} members. ${balanceText(g)}.`}
+            aria-label={`${g.name}. ${g.memberCount} members. ${balanceText(g)}.${g.chatUnread ? ` ${g.chatUnread} unread chat messages.` : ''}`}
         >
             <div className="flex items-center gap-3">
                 <GroupBadge group={g} />
@@ -64,6 +65,11 @@ export function GroupCard({ group: g }: { group: GroupSummary }) {
                 <span className="text-xs text-muted">
                     {g.memberCount} {g.memberCount === 1 ? 'member' : 'members'}
                 </span>
+                {!!g.chatUnread && (
+                    <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink" aria-hidden>
+                        <MessageCircle className="h-3.5 w-3.5" /> {g.chatUnread > 99 ? '99+' : g.chatUnread} new
+                    </span>
+                )}
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-sm">

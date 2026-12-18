@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { del, get, patch, post, put } from './api';
-import type { Activity, BalanceSummary, Comment, Expense, GroupDetail, GroupSummary, HomeSummary, Invite, Notification, Page, Payment, SessionInfo } from './types';
+import type { Activity, BalanceSummary, ChatMessage, Comment, Expense, GroupDetail, GroupSummary, HomeSummary, Invite, Notification, Page, Payment, SessionInfo } from './types';
 
 /** One place for cache keys so live updates can invalidate exactly what changed. */
 export const keys = {
@@ -15,7 +15,9 @@ export const keys = {
     activity: (groupId?: string) => ['activity', groupId ?? 'all'] as const,
     invites: ['invites'] as const,
     notifications: ['notifications'] as const,
-    sessions: ['sessions'] as const
+    sessions: ['sessions'] as const,
+    // Outside the ['group', id] prefix so ledger changes don't refetch the chat.
+    chat: (groupId: string) => ['chat', groupId] as const
 };
 
 export const useSummary = () => useQuery({ queryKey: keys.summary, queryFn: () => get<HomeSummary>('/me/summary') });
@@ -37,6 +39,16 @@ export function useExpenses(groupId: string, q: string) {
         queryKey: keys.expenses(groupId, q),
         queryFn: ({ pageParam }) =>
             get<Page<Expense>>(`/groups/${groupId}/expenses?limit=30${pageParam ? `&cursor=${pageParam}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+        initialPageParam: '',
+        getNextPageParam: (last) => last.nextCursor ?? undefined
+    });
+}
+
+/** Group chat, newest page first. Live updates add new messages straight into this cache. */
+export function useChat(groupId: string) {
+    return useInfiniteQuery({
+        queryKey: keys.chat(groupId),
+        queryFn: ({ pageParam }) => get<Page<ChatMessage>>(`/groups/${groupId}/messages?limit=40${pageParam ? `&cursor=${pageParam}` : ''}`),
         initialPageParam: '',
         getNextPageParam: (last) => last.nextCursor ?? undefined
     });
@@ -88,6 +100,12 @@ export const expenseApi = {
     remove: (groupId: string, id: string) => del(`/groups/${groupId}/expenses/${id}`),
     restore: (groupId: string, id: string) => post(`/groups/${groupId}/expenses/${id}/restore`),
     comment: (groupId: string, id: string, body: string) => post<Comment>(`/groups/${groupId}/expenses/${id}/comments`, { body })
+};
+
+export const chatApi = {
+    send: (groupId: string, body: { body: string; expenseId?: string }) => post<ChatMessage>(`/groups/${groupId}/messages`, body),
+    remove: (groupId: string, id: string) => del(`/groups/${groupId}/messages/${id}`),
+    read: (groupId: string) => post(`/groups/${groupId}/messages/read`)
 };
 
 export const paymentApi = {
