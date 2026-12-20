@@ -178,8 +178,8 @@ The parts most worth a closer look:
 ### Run it locally
 
 ```bash
-git clone https://github.com/XTITAN47/FairShare2.git
-cd FairShare2
+git clone https://github.com/XTITAN47/FairShare.git
+cd FairShare
 npm install
 npm run build -w @fairshare/shared
 
